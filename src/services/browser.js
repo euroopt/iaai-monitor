@@ -20,6 +20,7 @@ async function launch() {
   log('Запуск браузера...');
   browser = await puppeteer.launch({
     headless: cfg.DEBUG ? false : 'new',
+    executablePath: cfg.BROWSER.EXECUTABLE_PATH,
     args:     cfg.BROWSER.ARGS,
     defaultViewport: cfg.BROWSER.VIEWPORT,
   });

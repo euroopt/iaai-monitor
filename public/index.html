@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IAAI Buy Now Monitor</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Topbar ──────────────────────────────── -->
+  <div class="topbar">
+    <div class="topbar-logo">IAAI <span>BIN</span> Monitor</div>
+    <div class="topbar-sep"></div>
+    <div class="topbar-api">
+      <span style="font-size:12px;color:var(--text3)">API:</span>
+      <input type="text" id="apiUrl" value="http://localhost:3001" />
+      <div class="conn-badge">
+        <div class="conn-dot" id="connDot"></div>
+        <span id="connText">Проверка...</span>
+      </div>
+      <div class="version-badge" id="versionBadge">
+        v<span class="version-tag" id="versionTag">1.1.0</span>
+        <div class="version-tooltip">
+          <div class="vt-row"><span class="vt-label">версия</span><span class="vt-val" id="vtVersion">—</span></div>
+          <div class="vt-row"><span class="vt-label">сборка</span><span class="vt-val" id="vtBuild">—</span></div>
+          <div class="vt-row"><span class="vt-label">сервер</span><span class="vt-val" id="vtServer">—</span></div>
+          <div class="vt-row"><span class="vt-label">uptime</span><span class="vt-val" id="vtUptime">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- ── Sidebar ─────────────────────────────── -->
+    <div class="sidebar">
+
+      <!-- Session -->
+      <div class="sidebar-section">
+        <h4>Сессия IAAI</h4>
+        <div class="session-status-row">
+          <div class="session-dot" id="sessionDot"></div>
+          <span id="sessionText" style="font-size:13px;color:var(--text2)">Проверка...</span>
+        </div>
+        <button class="btn btn-ghost" id="btnCheckSession" onclick="checkSession()" style="width:100%;margin-top:8px">
+          ↺ Проверить сессию
+        </button>
+        <div id="sessionInstructions" style="display:none;margin-top:10px;padding:10px;background:var(--amber-bg);border:1px solid rgba(245,166,35,0.25);border-radius:var(--radius);font-size:11.5px;line-height:1.7;color:var(--text2)">
+          <b style="color:var(--amber)">Как авторизоваться:</b><br>
+          1. Войдите на <a href="https://www.iaai.com" target="_blank" style="color:var(--blue)">iaai.com</a> в Chrome<br>
+          2. Установите <a href="https://chrome.google.com/webstore/detail/cookie-editor/hlkenndednhfkekhgcdicdfddnkalmdm" target="_blank" style="color:var(--blue)">Cookie-Editor</a><br>
+          3. На IAAI: Cookie-Editor → <b>Export → JSON</b><br>
+          4. Сохраните как <code style="background:var(--bg3);padding:1px 4px;border-radius:3px">cookies.json</code> в папку проекта<br>
+          5. Нажмите «Проверить сессию»
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="sidebar-section">
+        <h4>Фильтры</h4>
+        <div class="field">
+          <label>Марка <span id="makesLoadingBadge" style="font-size:10px;color:var(--text3)"></span></label>
+          <select id="fMake" onchange="onMakeChange(this.value)">
+            <option value="">Любая марка</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Модель <span id="modelsLoadingBadge" style="font-size:10px;color:var(--text3)"></span></label>
+          <select id="fModel" disabled>
+            <option value="">Любая модель</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Год выпуска</label>
+          <div class="field-row">
+            <select id="fYearMin"></select>
+            <select id="fYearMax"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Цена ($)</label>
+          <div class="field-row">
+            <input type="number" id="fPriceMin" placeholder="Мин" />
+            <input type="number" id="fPriceMax" placeholder="Макс" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Interval -->
+      <div class="sidebar-section">
+        <h4>Интервал проверки</h4>
+        <div class="interval-row">
+          <input type="range" id="fInterval" min="15" max="300" step="15" value="60"
+                 oninput="document.getElementById('fIntervalVal').textContent=this.value+'с'" />
+          <span class="interval-num" id="fIntervalVal">60с</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="sidebar-section">
+        <button class="btn btn-green" id="btnToggle" onclick="toggleMonitor()">▶ Запустить</button>
+        <button class="btn btn-ghost" onclick="clearAll()">Очистить результаты</button>
+      </div>
+
+    </div>
+
+    <!-- ── Feed ────────────────────────────────── -->
+    <div class="feed-col">
+
+      <div id="notifBar" class="notif-bar" style="display:none">
+        ⚡ Разреши уведомления — получай мгновенные алерты о новых BIN лотах
+        <button onclick="askNotif()">Разрешить</button>
+        <span style="flex:1"></span>
+        <span style="cursor:pointer;color:var(--text3)" onclick="this.parentElement.style.display='none'">✕</span>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat">
+          <div class="stat-label">Всего лотов</div>
+          <div class="stat-val" id="sTotal">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Новых за сессию</div>
+          <div class="stat-val green" id="sNew">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Проверок</div>
+          <div class="stat-val" id="sChecks">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Следующая через</div>
+          <div class="stat-val amber" id="sNext">—</div>
+        </div>
+      </div>
+
+      <div class="feed-header">
+        <div class="feed-title">
+          <b id="feedCount">0 лотов</b>
+          <span id="feedSub" style="color:var(--text3)"> — запустите мониторинг</span>
+        </div>
+        <div class="feed-spacer"></div>
+        <div class="feed-lastcheck" id="feedLastCheck"></div>
+      </div>
+
+      <div class="feed-body" id="feedBody">
+        <div class="feed-empty" id="feedEmpty">
+          <div class="feed-empty-icon">🔍</div>
+          <p>Лента пуста</p>
+          <small>Настройте фильтры и нажмите «Запустить»</small>
+        </div>
+      </div>
+
+      <div class="log-panel" id="logPanel"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
